@@ -88,15 +88,27 @@ export async function getHistoricalPrices(
     throw new Error("STOCK_API_KEY is not configured");
   }
 
-  const url = `${BASE_URL}/query?function=TIME_SERIES_DAILY_ADJUSTED&symbol=${encodeURIComponent(
+  // Use the official Alpha Vantage DAILY time series endpoint:
+  // https://www.alphavantage.co/documentation/#daily
+  const url = `${BASE_URL}/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(
     symbol.toUpperCase(),
-  )}&outputsize=compact&apikey=${API_KEY}`;
+  )}&apikey=${API_KEY}`;
 
-  const data = await fetchJson<{ "Time Series (Daily)": Record<string, Record<string, string>> }>(
-    url,
-  );
+  const data = await fetchJson<{
+    "Time Series (Daily)": Record<string, Record<string, string>>;
+  }>(url);
 
   const series = data["Time Series (Daily)"] ?? {};
+
+  // If the API didn't return any time series data, surface this as an error
+  // instead of silently returning an empty array so the UI can show a message.
+  const entries = Object.entries(series);
+  if (entries.length === 0) {
+    throw new Error(
+      `No daily time series data returned for symbol "${symbol.toUpperCase()}". ` +
+        "This is usually caused by an invalid symbol, API rate limits, or a temporary upstream issue.",
+    );
+  }
 
   const daysBack = {
     "1M": 22,
@@ -105,7 +117,7 @@ export async function getHistoricalPrices(
     "1Y": 264,
   }[range];
 
-  return Object.entries(series)
+  return entries
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .slice(-daysBack)
     .map(([date, bar]) => ({
@@ -114,7 +126,7 @@ export async function getHistoricalPrices(
       high: Number(bar["2. high"] ?? 0),
       low: Number(bar["3. low"] ?? 0),
       close: Number(bar["4. close"] ?? 0),
-      volume: Number(bar["6. volume"] ?? 0),
+      volume: Number(bar["5. volume"] ?? 0),
     }));
 }
 

@@ -89,12 +89,14 @@ export default function DashboardPage() {
     const symbol = selectedSymbol;
     setIsLoadingChart(true);
 
-    fetch(
-      `/api/stocks/history?symbol=${encodeURIComponent(
-        symbol,
-      )}&range=1M`,
-      { signal: controller.signal },
-    )
+    const historyParams = new URLSearchParams({
+      symbol,
+      range: "1M",
+    });
+
+    fetch(`/api/stocks/history?${historyParams.toString()}`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) {
           throw new Error("Failed to load history");
